@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIEM Дашборд — Мониторинг безопасности</title>
+
+  <!-- Bootstrap 5 + Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #1e1e2f, #2d1b69);
+      color: #e0e0ff;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .container {
+      max-width: 1400px;
+      padding: 30px 15px;
+    }
+    h1 {
+      font-weight: 700;
+      text-shadow: 0 0 15px rgba(138, 43, 226, 0.6);
+      margin-bottom: 2.5rem;
+    }
+    .card {
+      background: rgba(30, 30, 47, 0.92);
+      border: 1px solid #444466;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(12px);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      margin-bottom: 1.5rem;
+    }
+    .card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 15px 40px rgba(138, 43, 226, 0.3);
+    }
+    .card-header {
+      background: rgba(80, 50, 150, 0.7);
+      border-bottom: 1px solid #6666aa;
+      font-weight: 600;
+      font-size: 1.15rem;
+      padding: 0.85rem 1.2rem;
+    }
+    canvas {
+      height: 300px !important;
+      width: 100%;
+    }
+    table {
+      color: #ddd;
+      font-size: 0.95rem;
+    }
+    .table-dark {
+      background-color: rgba(40, 40, 60, 0.6);
+    }
+    .status-success {
+      color: #4ade80;
+      font-weight: bold;
+    }
+    .status-error {
+      color: #f87171;
+      font-weight: bold;
+    }
+    .info-text {
+      font-size: 0.9rem;
+      color: #bbbbff;
+      margin-top: 0.5rem;
+    }
+
+    /* Кнопка выхода */
+    .logout-btn {
+      position: fixed;
+      top: 20px;
+      right: 30px;
+      z-index: 1000;
+      background: linear-gradient(45deg, #dc3545, #c82333);
+      border: none;
+      border-radius: 12px;
+      padding: 0.75rem 1.5rem;
+      font-weight: 600;
+      color: white;
+      box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+      transition: all 0.3s ease;
+    }
+    .logout-btn:hover {
+      background: linear-gradient(45deg, #c82333, #bd2130);
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px rgba(220, 53, 69, 0.6);
+    }
+
+    .footer-text {
+      text-align: center;
+      margin-top: 80px;
+      color: #aaa;
+      font-size: 0.95rem;
+      padding: 20px 0;
+      border-top: 1px solid #444;
+    }
+  </style>
+</head>
+<body>
+<!-- НАВИГАЦИОННАЯ ПАНЕЛЬ -->
+<nav class="navbar navbar-expand navbar-dark bg-dark fixed-top shadow-sm">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/dashboard">
+      <i class="bi bi-shield-lock-fill me-2"></i> SIEM Система
+    </a>
+    <div class="navbar-nav ms-auto">
+      <a class="nav-link px-3" href="/dashboard">
+        <i class="bi bi-graph-up me-1"></i> Дашборд
+      </a>
+      <a class="nav-link px-3" href="/events">
+        <i class="bi bi-journal-text me-1"></i> Реестр событий
+      </a>
+      <button class="btn btn-outline-danger btn-sm px-3" onclick="logout()">
+        <i class="bi bi-box-arrow-right me-1"></i> Выйти
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div style="height: 70px;"></div>
+
+  <div class="container">
+    <h1 class="text-center">
+      <i class="bi bi-shield-lock-fill me-3"></i>
+      SIEM Дашборд — Мониторинг событий безопасности
+    </h1>
+
+    <div class="row g-4">
+      <!-- 1. Активные агенты -->
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-cpu me-2"></i> Активные агенты
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover table-dark">
+                <thead>
+                  <tr>
+                    <th>Agent ID</th>
+                    <th>Последняя активность</th>
+                    <th>Событий</th>
+                  </tr>
+                </thead>
+                <tbody id="agents-table">
+                  <tr><td colspan="3" class="text-center">Загрузка...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="info-text" id="agents-info"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Последние 10 аутентификаций -->
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-box-arrow-in-right me-2"></i> Последние 10 аутентификаций
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover table-dark">
+                <thead>
+                  <tr>
+                    <th>Время</th>
+                    <th>Пользователь</th>
+                    <th>Хост</th>
+                    <th>Статус</th>
+                    <th>Лог</th>
+                  </tr>
+                </thead>
+                <tbody id="auths-table">
+                  <tr><td colspan="5" class="text-center">Загрузка...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Активные хосты -->
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-server me-2"></i> Активные хосты (за сутки)
+          </div>
+          <div class="card-body">
+            <table class="table table-sm table-dark">
+              <thead>
+                <tr><th>Хост</th><th>Событий</th></tr>
+              </thead>
+              <tbody id="hosts-table">
+                <tr><td colspan="2" class="text-center">Загрузка...</td></tr>
+              </tbody>
+            </table>
+            <p class="info-text" id="hosts-info"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Топ событий по типу -->
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-pie-chart-fill me-2"></i> Топ событий по типу
+          </div>
+          <div class="card-body d-flex flex-column">
+            <canvas id="eventTypeChart"></canvas>
+            <p class="info-text text-center mt-auto" id="eventTypeInfo">Загрузка...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. События по severity -->
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> Уровни критичности
+          </div>
+          <div class="card-body d-flex flex-column">
+            <canvas id="severityChart"></canvas>
+            <p class="info-text text-center mt-auto" id="severityInfo">Загрузка...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Топ пользователей -->
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-person-fill me-2"></i> Топ пользователей по активности
+          </div>
+          <div class="card-body d-flex flex-column">
+            <canvas id="topUsersChart"></canvas>
+            <p class="info-text text-center mt-auto" id="topUsersInfo">Загрузка...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Топ процессов -->
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">
+            <i class="bi bi-diagram-3-fill me-2"></i> Топ процессов
+          </div>
+          <div class="card-body d-flex flex-column">
+            <canvas id="topProcessesChart"></canvas>
+            <p class="info-text text-center mt-auto" id="topProcessesInfo">Загрузка...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. События по часам -->
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <i class="bi bi-clock-history me-2"></i> События во времени (по часам за сутки)
+          </div>
+          <div class="card-body">
+            <canvas id="eventsByHourChart"></canvas>
+            <p class="info-text text-center mt-4" id="eventsByHourInfo">Загрузка...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-text">
+      Практика 4: SIEM Core<br>
+      Все данные обновляются в реальном времени
+    </div>
+  </div>
+
+  <script>
+    let charts = {};
+
+    async function updateAll() {
+      await Promise.all([
+        updateAgents(),
+        updateAuths(),
+        updateHosts(),
+        updateEventTypes(),
+        updateSeverity(),
+        updateTopUsers(),
+        updateTopProcesses(),
+        updateEventsByHour()
+      ]);
+    }
+
+async function updateAgents() {
+  try {
+    const data = await (await fetch('../data/agents_top.json')).json();
+    const tbody = document.getElementById('agents-table');
+    tbody.innerHTML = '';
+
+    if (!data.agents || Object.keys(data.agents).length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Нет активных агентов</td></tr>';
+      document.getElementById('agents-info').textContent = 'Уникальных агентов: 0';
+      return;
+    }
+
+    for (const [id, info] of Object.entries(data.agents)) {
+      let lastActivity = "Недавно";
+      if (info.last_ts) {
+        // Надёжный парсинг ISO-дат с Z или +00:00
+        const date = new Date(info.last_ts.replace('Z', '+00:00'));
+        if (!isNaN(date.getTime())) {
+          lastActivity = date.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          });
+        }
+      }
+
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>${id}</strong></td>
+          <td>${lastActivity}</td>
+          <td><strong>${info.count.toLocaleString()}</strong></td>
+        </tr>`;
+    }
+
+    const updateTime = new Date(data.update_time).toLocaleString('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+
+    document.getElementById('agents-info').textContent =
+      `Уникальных агентов: ${data.unique_agents || 0} • Обновлено: ${updateTime}`;
+  } catch (e) {
+    console.error("Ошибка загрузки агентов:", e);
+    document.getElementById('agents-table').innerHTML = '<tr><td colspan="3" class="text-center text-danger">Ошибка загрузки</td></tr>';
+    document.getElementById('agents-info').textContent = 'Не удалось загрузить данные';
+  }
+}
+
+    async function updateAuths() {
+      try {
+        const data = await (await fetch('../data/last_auths.json')).json();
+        const tbody = document.getElementById('auths-table');
+        tbody.innerHTML = '';
+        (data.last_auths || []).forEach(e => {
+          const time = e.timestamp.split('T')[1]?.split('.')[0] || '';
+          const statusClass = e.status === 'success' ? 'status-success' : 'status-error';
+          const statusText = e.status === 'success' ? 'Успешно' : 'Неуспешно';
+          tbody.innerHTML += `
+            <tr>
+              <td><small>${time}</small></td>
+              <td><strong>${e.user || 'N/A'}</strong></td>
+              <td>${e.hostname || 'N/A'}</td>
+              <td class="${statusClass}">${statusText}</td>
+              <td><small>${e.raw_log}</small></td>
+            </tr>`;
+        });
+      } catch (e) {}
+    }
+
+    async function updateHosts() {
+      try {
+        const data = await (await fetch('../data/hosts_stats.json')).json();
+        const tbody = document.getElementById('hosts-table');
+        tbody.innerHTML = '';
+        for (const [host, count] of Object.entries(data.hosts || {})) {
+          tbody.innerHTML += `<tr><td><strong>${host}</strong></td><td><strong>${count}</strong></td></tr>`;
+        }
+        document.getElementById('hosts-info').textContent = `Всего событий за сутки: ${data.total_events_today || 0}`;
+      } catch (e) {}
+    }
+
+    function createChart(id, config) {
+      if (charts[id]) charts[id].destroy();
+      charts[id] = new Chart(document.getElementById(id), config);
+    }
+
+    async function updateEventTypes() {
+      try {
+        const data = await (await fetch('../data/event_types_stats.json')).json();
+        document.getElementById('eventTypeInfo').textContent = `Всего: ${data.total_events_today || 0}`;
+        if (data.total_events_today === 0) return;
+        createChart('eventTypeChart', {
+          type: 'doughnut',
+          data: {
+            labels: data.chart_data.labels,
+            datasets: [{
+              data: data.chart_data.values,
+              backgroundColor: ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#f0932b', '#eb4d4b']
+            }]
+          },
+          options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#ddd' } } } }
+        });
+      } catch (e) {}
+    }
+
+    async function updateSeverity() {
+      try {
+        const data = await (await fetch('../data/severity_stats.json')).json();
+        document.getElementById('severityInfo').textContent = `Всего: ${data.total_events_today || 0}`;
+        if (data.total_events_today === 0) return;
+        const colors = { 'critical': '#ff1744', 'high': '#ff9100', 'medium': '#ffd600', 'low': '#00e676', 'unknown': '#78909c' };
+        const bg = data.chart_data.labels.map(l => colors[l.toLowerCase()] || '#78909c');
+        createChart('severityChart', {
+          type: 'pie',
+          data: {
+            labels: data.chart_data.labels,
+            datasets: [{ data: data.chart_data.values, backgroundColor: bg }]
+          },
+          options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#ddd' } } } }
+        });
+      } catch (e) {}
+    }
+
+    async function updateTopUsers() {
+      try {
+        const data = await (await fetch('../data/top_users_stats.json')).json();
+        document.getElementById('topUsersInfo').textContent = `Активных: ${data.total_active_users || 0} • Всего: ${data.total_events_today || 0}`;
+        if (data.total_events_today === 0) return;
+        createChart('topUsersChart', {
+          type: 'bar',
+          data: {
+            labels: Object.keys(data.top_users),
+            datasets: [{ data: Object.values(data.top_users), backgroundColor: '#8b5cf6' }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { color: '#ddd' } }, y: { ticks: { color: '#ddd' } } }
+          }
+        });
+      } catch (e) {}
+    }
+
+    async function updateTopProcesses() {
+      try {
+        const data = await (await fetch('../data/top_processes_stats.json')).json();
+        document.getElementById('topProcessesInfo').textContent = `Уникальных: ${data.total_processes || 0} • Всего: ${data.total_events_today || 0}`;
+        if (data.total_events_today === 0) return;
+        createChart('topProcessesChart', {
+          type: 'bar',
+          data: {
+            labels: Object.keys(data.top_processes),
+            datasets: [{ data: Object.values(data.top_processes), backgroundColor: '#ff7b72' }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { color: '#ddd' } }, y: { ticks: { color: '#ddd' } } }
+          }
+        });
+      } catch (e) {}
+    }
+
+async function updateEventsByHour() {
+  try {
+    const data = await (await fetch('../data/events_by_hour.json')).json();
+    document.getElementById('eventsByHourInfo').textContent =
+      `Всего событий за сутки: ${data.total_events_today || 0} (локальное время)`;
+
+    if (data.total_events_today === 0) return;
+
+    // Твой часовой пояс: UTC+7
+    const offsetHours = 7;
+
+    // Смещаем значения на +7 часов
+    const shiftedValues = new Array(24).fill(0);
+    for (let i = 0; i < 24; i++) {
+      const localHour = (i + offsetHours) % 24;
+      shiftedValues[localHour] = data.chart_data.values[i] || 0;
+    }
+
+    // Метки часов — локальное время
+    const localLabels = [];
+    for (let h = 0; h < 24; h++) {
+      localLabels[h] = `${h.toString().padStart(2, '0')}:00`;
+    }
+
+    createChart('eventsByHourChart', {
+      type: 'bar',
+      data: {
+        labels: localLabels,
+        datasets: [{
+          label: 'Событий',
+          data: shiftedValues,
+          backgroundColor: '#4ade80',
+          borderColor: '#22c55e',
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.raw} событий в ${ctx.label} (локальное время)`
+            }
+          }
+        },
+        scales: {
+          y: { beginAtZero: true, ticks: { color: '#ddd', stepSize: 1 } },
+          x: { ticks: { color: '#ddd' } }
+        }
+      }
+    });
+  } catch (e) {}
+}
+function logout() {
+  // Делаем запрос к /logout — браузер получит 401 и сбросит credentials
+  fetch('/logout', {
+    method: 'GET',
+    credentials: 'include'
+  }).finally(() => {
+    // Независимо от ответа — переходим на /login
+    window.location.href = '/login';
+  });
+}
+
+    // Запуск
+    updateAll();
+    setInterval(updateAll, 10000); // каждые 10 секунд
+  </script>
+</body>
+</html>

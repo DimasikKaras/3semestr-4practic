@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход в SIEM-систему</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #1e1e2f, #2d1b69);
+      color: #e0e0ff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+    }
+    .login-card {
+      background: rgba(30, 30, 47, 0.95);
+      border: 1px solid #444466;
+      border-radius: 16px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+      max-width: 420px;
+      width: 100%;
+      padding: 3rem;
+    }
+    .login-header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .login-header i {
+      font-size: 4.5rem;
+      color: #8b5cf6;
+      margin-bottom: 1rem;
+    }
+    .login-header h2 {
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 0.5rem;
+    }
+    .login-header p {
+      color: #bbbbff;
+      font-size: 1.1rem;
+    }
+    .form-control {
+      background: rgba(50, 50, 70, 0.6);
+      border: 1px solid #6666aa;
+      color: #e0e0ff;
+      border-radius: 12px;
+      padding: 0.85rem 1.2rem;
+      font-size: 1rem;
+    }
+    .form-control:focus {
+      background: rgba(60, 60, 80, 0.8);
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 0.25rem rgba(139, 92, 246, 0.4);
+      color: #e0e0ff;
+    }
+    .form-label {
+      color: #bbbbff;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .btn-login {
+      background: linear-gradient(45deg, #8b5cf6, #a78bfa);
+      border: none;
+      border-radius: 12px;
+      padding: 0.9rem;
+      font-weight: 600;
+      font-size: 1.1rem;
+      transition: all 0.3s ease;
+      width: 100%;
+    }
+    .btn-login:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px rgba(139, 92, 246, 0.5);
+    }
+    .footer {
+      text-align: center;
+      margin-top: 3rem;
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-header">
+      <i class="bi bi-shield-lock-fill"></i>
+      <h2>SIEM Система</h2>
+      <p>Мониторинг событий безопасности</p>
+    </div>
+
+    <form id="loginForm">
+      <div class="mb-4">
+        <label for="username" class="form-label">
+          <i class="bi bi-person-circle me-2"></i> Логин
+        </label>
+        <input type="text" class="form-control" id="username" placeholder="Введите логин" required autocomplete="username">
+      </div>
+
+      <div class="mb-4">
+        <label for="password" class="form-label">
+          <i class="bi bi-key-fill me-2"></i> Пароль
+        </label>
+        <input type="password" class="form-control" id="password" placeholder="Введите пароль" required autocomplete="current-password">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-login">
+        <i class="bi bi-box-arrow-in-right me-2"></i> Войти в систему
+      </button>
+    </form>
+
+    <div id="errorAlert" class="alert alert-danger mt-4 d-none" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      <strong>Ошибка:</strong> Неверный логин или пароль
+    </div>
+
+    <div class="footer">
+      SIEM Core • 2026
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      if (!username || !password) {
+        showError();
+        return;
+      }
+
+      // Basic Auth через заголовок Authorization
+      const token = btoa(username + ":" + password);
+
+      fetch('/dashboard', {
+        headers: {
+          'Authorization': 'Basic ' + token
+        }
+      })
+      .then(response => {
+        if (response.ok) {
+          // Успешный вход — редирект на дашборд
+          window.location.href = '/dashboard';
+        } else {
+          showError();
+        }
+      })
+      .catch(() => showError());
+    });
+
+    function showError() {
+      document.getElementById('errorAlert').classList.remove('d-none');
+    }
+
+    // Скрываем ошибку при вводе
+    document.getElementById('username').addEventListener('input', hideError);
+    document.getElementById('password').addEventListener('input', hideError);
+
+    function hideError() {
+      document.getElementById('errorAlert').classList.add('d-none');
+    }
+  </script>
+</body>
+</html>
